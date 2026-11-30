@@ -13,6 +13,16 @@
   [#829](https://github.com/onnx/onnxmltools/pull/829)
 * Require onnx 1.14.1 or later (previously 1.8.1) and skl2onnx 1.19.1 or later
   (previously 1.4.9), the oldest versions tested
+  [#833](https://github.com/onnx/onnxmltools/pull/833)
+* Escape model metadata and graph labels embedded in browser visualizations so
+  supplied model content cannot execute as browser script
+  [#841](https://github.com/onnx/onnxmltools/pull/841)
+* Clean up temporary files and file descriptors when converting H2O models from
+  bytes, including after conversion errors
+  [#842](https://github.com/onnx/onnxmltools/pull/842)
+* Fix uninitialized error paths in the ONNX Runtime test helpers and Core ML
+  converters, and reject precomputed SVM kernels that ONNX-ML does not support
+  [#849](https://github.com/onnx/onnxmltools/pull/849)
 * Fix LightGBM thresholds rounded to float32 above the float64 value,
   which sent one float32 input per threshold to the other branch
   [#806](https://github.com/onnx/onnxmltools/issues/806)
