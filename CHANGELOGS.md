@@ -23,7 +23,7 @@
   [#833](https://github.com/onnx/onnxmltools/pull/833)
 * Remove `onnxmltools.utils.visualize_model` and its bundled D3/dagre-d3
   assets; use [Netron](https://netron.app) to view ONNX models
-  [#PR](https://github.com/onnx/onnxmltools/pull/PR)
+  [#850](https://github.com/onnx/onnxmltools/pull/850)
 * Clean up temporary files and file descriptors when converting H2O models from
   bytes, including after conversion errors
   [#842](https://github.com/onnx/onnxmltools/pull/842)
