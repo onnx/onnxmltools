@@ -2,6 +2,9 @@
 
 ## 1.17.0
 
+* Derive model IR versions from ONNX's version mappings for all imported ONNX
+  domains, including `ai.onnx.ml`, while preserving older-runtime compatibility
+  [#839](https://github.com/onnx/onnxmltools/pull/839)
 * Deprecate xgboost 1.x and lightgbm 3.x; `convert_xgboost` and
   `convert_lightgbm` now emit a `FutureWarning` for them, and onnxmltools
   1.18.0 will require xgboost 2.0 and lightgbm 4.0 or later
@@ -17,6 +20,9 @@
 * Clean up temporary files and file descriptors when converting H2O models from
   bytes, including after conversion errors
   [#842](https://github.com/onnx/onnxmltools/pull/842)
+* Fix uninitialized error paths in the ONNX Runtime test helpers and Core ML
+  converters, and reject precomputed SVM kernels that ONNX-ML does not support
+  [#849](https://github.com/onnx/onnxmltools/pull/849)
 * Keep Spark LSH parameters scoped to each conversion so repeated or concurrent
   conversions cannot reuse another model's state
   [#847](https://github.com/onnx/onnxmltools/pull/847)
