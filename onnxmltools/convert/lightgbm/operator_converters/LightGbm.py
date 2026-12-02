@@ -848,7 +848,13 @@ def convert_lightgbm(scope, operator, container):
                 to=TensorProto.FLOAT,  # pylint: disable=E1101
                 name=scope.get_unique_operator_name("dtree%d" % i),
             )
-        if post_transform:
+        if "sqrt" in objective.split()[1:]:
+            magnitude = scope.get_unique_variable_name("magnitude")
+            container.add_node("Abs", output_name, magnitude)
+            container.add_node(
+                "Mul", [output_name, magnitude], operator.output_full_names
+            )
+        elif post_transform:
             container.add_node(
                 post_transform,
                 output_name,
