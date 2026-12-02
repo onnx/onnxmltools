@@ -499,7 +499,13 @@ class XGBRegressorConverter(XGBConverter):
             return
 
         # add nodes
-        objectives_with_loglink = {"count:poisson", "reg:gamma", "reg:tweedie"}
+        objectives_with_loglink = {
+            "count:poisson",
+            "reg:gamma",
+            "reg:tweedie",
+            "survival:cox",
+            "survival:aft",
+        }
         if objective in objectives_with_loglink:
             names = [scope.get_unique_variable_name("tree")]
             attr_pairs.pop("base_values", None)
