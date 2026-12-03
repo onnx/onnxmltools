@@ -3,7 +3,8 @@
 import json
 import numpy as np
 from onnx import TensorProto
-from xgboost import XGBClassifier
+from packaging.version import Version
+from xgboost import XGBClassifier, __version__ as xgboost_version
 from typing import Any, Dict, List, Union
 
 try:
@@ -729,10 +730,14 @@ class XGBClassifierConverter(XGBConverter):
                 )
         elif objective in ("multi:softprob", "multi:softmax"):
             ncl = len(js_trees) // n_estimators
-            if objective == "multi:softmax" and isinstance(xgb_node, WrappedBooster):
+            if objective == "multi:softmax" and (
+                isinstance(xgb_node, WrappedBooster)
+                or Version(xgboost_version) < Version("1.7")
+            ):
                 # A raw Booster has no predict_proba: keep the margins.
                 # XGBClassifier.predict_proba applies softmax to the margins
                 # since xgboost 1.7, so SOFTMAX (set above) matches it.
+                # Before 1.7 it returned the margins (or raised, in 1.6).
                 attr_pairs["post_transform"] = "NONE"
             container.add_node(
                 "TreeEnsembleClassifier",
