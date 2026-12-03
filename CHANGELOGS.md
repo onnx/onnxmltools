@@ -2,6 +2,10 @@
 
 ## 1.17.0
 
+* Fix the probabilities of XGBClassifier with objective multi:softmax:
+  the converted model returned the raw margins instead of the softmax
+  that `predict_proba` returns since xgboost 1.7
+  [#826](https://github.com/onnx/onnxmltools/pull/826)
 * Derive model IR versions from ONNX's version mappings for all imported ONNX
   domains, including `ai.onnx.ml`, while preserving older-runtime compatibility
   [#839](https://github.com/onnx/onnxmltools/pull/839)
