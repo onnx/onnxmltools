@@ -437,9 +437,91 @@ class XGBRegressorConverter(XGBConverter):
         return attrs
 
     @staticmethod
+    def _convert_gblinear(scope, operator, container, weights):
+        """
+        Converts a regressor trained with ``booster='gblinear'``. The raw
+        prediction is ``base_margin + bias + X @ W`` and a missing value
+        contributes nothing, like a zero.
+        """
+        xgb_node = operator.raw_operator
+        params = XGBConverter.get_xgb_params(xgb_node)
+        objective = params["objective"]
+        n_targets = params["n_targets"]
+        if n_targets != 1:
+            raise NotImplementedError(
+                "XGBoost models trained with booster='gblinear' and several "
+                "targets are not supported."
+            )
+        n_features = weights.size // n_targets - 1
+        weights = weights.reshape(n_features + 1, n_targets)
+        coefficients = weights[:-1].T.ravel()
+        intercepts = weights[-1].astype(np.float64)
+        base_score = np.broadcast_to(
+            np.asarray(params.get("base_score", [0.5]), dtype=np.float64), (n_targets,)
+        )
+
+        loglink = objective in {"count:poisson", "reg:gamma", "reg:tweedie"}
+        if objective in ("binary:logistic", "reg:logistic"):
+            intercepts = intercepts + np.array(
+                [_compute_base_score_logit(b)[0] for b in base_score]
+            )
+        elif not loglink:
+            intercepts = intercepts + base_score
+
+        x = operator.input_full_names[0]
+        if operator.inputs[0].type.to_onnx_type().tensor_type.elem_type != TensorProto.FLOAT:
+            # XGBoost reads the features as float32.
+            cast = scope.get_unique_variable_name("cast")
+            container.add_node("Cast", [x], [cast], to=TensorProto.FLOAT)
+            x = cast
+        zero = scope.get_unique_variable_name("zero")
+        container.add_initializer(zero, TensorProto.FLOAT, [1], [0.0])
+        isnan = scope.get_unique_variable_name("isnan")
+        container.add_node("IsNaN", [x], [isnan])
+        filled = scope.get_unique_variable_name("filled")
+        container.add_node("Where", [isnan, zero, x], [filled])
+
+        linear = (
+            scope.get_unique_variable_name("linear")
+            if loglink or objective in ("binary:logistic", "reg:logistic")
+            else operator.output_full_names[0]
+        )
+        container.add_node(
+            "LinearRegressor",
+            [filled],
+            [linear],
+            op_domain="ai.onnx.ml",
+            name=scope.get_unique_operator_name("LinearRegressor"),
+            coefficients=[float(c) for c in coefficients],
+            intercepts=[float(i) for i in intercepts],
+            targets=n_targets,
+        )
+        if loglink:
+            exp = scope.get_unique_variable_name("exp")
+            container.add_node("Exp", [linear], [exp])
+            cst = scope.get_unique_variable_name("base_score")
+            container.add_initializer(
+                cst, TensorProto.FLOAT, [n_targets], [float(b) for b in base_score]
+            )
+            container.add_node("Mul", [exp, cst], operator.output_full_names)
+        elif linear != operator.output_full_names[0]:
+            container.add_node("Sigmoid", [linear], operator.output_full_names)
+
+    @staticmethod
     def convert(scope, operator, container):
         xgb_node = operator.raw_operator
         inputs = operator.inputs
+        gbooster = json.loads(
+            xgb_node.get_booster().save_raw(raw_format="json")
+        )["learner"]["gradient_booster"]
+        if gbooster.get("name") == "gblinear":
+            XGBRegressorConverter._convert_gblinear(
+                scope,
+                operator,
+                container,
+                np.array(gbooster["model"]["weights"], dtype=np.float64),
+            )
+            return
         (
             objective,
             base_score,
