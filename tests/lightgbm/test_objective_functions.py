@@ -53,6 +53,36 @@ TARGET_OPSET = min(DEFAULT_OPSET_NUMBER, onnx_opset_version())
 
 
 class ObjectiveTest(unittest.TestCase):
+    def test_signed_square_regression(self):
+        X = np.arange(-16, 16, dtype=np.float32).reshape(-1, 1)
+        y = X[:, 0] * np.abs(X[:, 0])
+        for use_sqrt in (True, False):
+            with self.subTest(reg_sqrt=use_sqrt):
+                model = LGBMRegressor(
+                    reg_sqrt=use_sqrt,
+                    n_estimators=3,
+                    num_leaves=4,
+                    min_child_samples=1,
+                    learning_rate=0.8,
+                    n_jobs=1,
+                    verbosity=-1,
+                ).fit(X, y)
+                graph = convert_lightgbm(
+                    model,
+                    initial_types=[("X", FloatTensorType([None, 1]))],
+                    target_opset=TARGET_OPSET,
+                )
+                session = InferenceSession(
+                    graph.SerializeToString(), providers=["CPUExecutionProvider"]
+                )
+                expected = model.predict(X)
+                self.assertLess(expected.min(), 0)
+                self.assertGreater(expected.max(), 0)
+                prediction = session.run(None, {"X": X})[0]
+                np.testing.assert_allclose(
+                    prediction.ravel(), expected, rtol=1e-5, atol=1e-5
+                )
+
     _regressor_objectives: Tuple[str] = (
         "regression",
         "poisson",
