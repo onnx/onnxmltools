@@ -68,7 +68,8 @@ class TestIRVersion(unittest.TestCase):
         self.assertEqual(model.ir_version, 10)
         checker.check_model(model)
 
-    def test_ml_only_uses_actual_import(self):
+    def test_ml_only_keeps_default_domain(self):
+        # https://github.com/onnx/onnxmltools/issues/783
         graph = helper.make_graph(
             [helper.make_node("Scaler", ["X"], ["Y"], domain="ai.onnx.ml")],
             "ml_only",
@@ -76,9 +77,10 @@ class TestIRVersion(unittest.TestCase):
             [helper.make_tensor_value_info("Y", TensorProto.FLOAT, [1, 2])],
         )
         model = make_model_ex(graph, [("ai.onnx.ml", 2)], 15)
-        self.assertEqual(model.ir_version, 6)
+        self.assertEqual(model.ir_version, 8)
         self.assertEqual(
-            [(o.domain, o.version) for o in model.opset_import], [("ai.onnx.ml", 2)]
+            [(o.domain, o.version) for o in model.opset_import],
+            [("", 15), ("ai.onnx.ml", 2)],
         )
         checker.check_model(model)
 

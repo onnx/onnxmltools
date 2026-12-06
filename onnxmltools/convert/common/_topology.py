@@ -94,6 +94,16 @@ def make_model_ex(
                 purified_operator_set[op_domain], op_version
             )
 
+    # The ONNX spec requires a default-domain opset_import. A graph whose nodes
+    # all live in other domains (e.g. ai.onnx.ml) would otherwise lose the
+    # default entry created by helper.make_model(...) when it is overwritten below.
+    if (
+        target_default_opset is not None
+        and "" not in purified_operator_set
+        and "ai.onnx" not in purified_operator_set
+    ):
+        purified_operator_set = {"": target_default_opset, **purified_operator_set}
+
     # Fill operator sets
     i = 0
     for op_domain, op_version in purified_operator_set.items():
