@@ -154,6 +154,35 @@ class TestXGBoostIssues(unittest.TestCase):
                     got.ravel(), model.predict(X), rtol=1e-5, atol=1e-6
                 )
 
+    @unittest.skipIf(XGBRegressor is None, "xgboost is not available")
+    def test_issue_783_ml_only_model_has_default_opset(self):
+        import numpy as np
+        import onnx
+        import onnxruntime
+        from onnxmltools.convert import convert_xgboost
+        from onnxmltools.convert.common.data_types import FloatTensorType
+        from onnxmltools.convert.common.onnx_ex import get_maximum_opset_supported
+
+        rng = np.random.RandomState(0)
+        X = rng.rand(50, 3).astype(np.float32)
+        y = X[:, 0] * 2 + X[:, 1]
+        model = XGBRegressor(n_estimators=3, max_depth=2).fit(X, y)
+        onx = convert_xgboost(
+            model, initial_types=[("X", FloatTensorType([None, 3]))]
+        )
+        # Every node lives in ai.onnx.ml, yet the default domain must be imported.
+        self.assertEqual({n.domain for n in onx.graph.node}, {"ai.onnx.ml"})
+        opsets = {o.domain: o.version for o in onx.opset_import}
+        self.assertEqual(len(opsets), len(onx.opset_import))
+        self.assertEqual(opsets.get(""), get_maximum_opset_supported())
+        self.assertIn("ai.onnx.ml", opsets)
+        onnx.checker.check_model(onx)
+        sess = onnxruntime.InferenceSession(
+            onx.SerializeToString(), providers=["CPUExecutionProvider"]
+        )
+        got = sess.run(None, {"X": X})[0]
+        np.testing.assert_allclose(got.ravel(), model.predict(X), rtol=1e-5, atol=1e-6)
+
 
 if __name__ == "__main__":
     unittest.main()

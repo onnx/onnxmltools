@@ -2,6 +2,9 @@
 
 ## 1.17.0
 
+* Keep the default-domain opset import in models whose nodes all belong to
+  other domains such as `ai.onnx.ml`, for example XGBoost and H2O regressors
+  [#783](https://github.com/onnx/onnxmltools/issues/783)
 * Derive model IR versions from ONNX's version mappings for all imported ONNX
   domains, including `ai.onnx.ml`, while preserving older-runtime compatibility
   [#839](https://github.com/onnx/onnxmltools/pull/839)
