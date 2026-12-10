@@ -2,6 +2,13 @@
 
 ## 1.17.0
 
+* Accept onnxmltools data types such as `FloatTensorType` in `initial_types`
+  of `convert_sklearn` again; skl2onnx rejected them since it stopped sharing
+  types with onnxmltools
+  [#865](https://github.com/onnx/onnxmltools/pull/865)
+* Require skl2onnx 1.21.0 or later (previously 1.19.1). Older skl2onnx
+  versions cannot be imported together with scikit-learn 1.10
+  [#864](https://github.com/onnx/onnxmltools/pull/864)
 * Derive model IR versions from ONNX's version mappings for all imported ONNX
   domains, including `ai.onnx.ml`, while preserving older-runtime compatibility
   [#839](https://github.com/onnx/onnxmltools/pull/839)
