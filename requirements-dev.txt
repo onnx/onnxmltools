@@ -15,7 +15,7 @@ pytest-spark; sys_platform != 'win32'
 ruff
 scikit-learn
 scipy
-skl2onnx>=1.19.1
+skl2onnx>=1.21.0
 wheel
 xgboost
 onnxruntime

@@ -2,6 +2,13 @@
 
 ## 1.17.0
 
+* Accept onnxmltools data types such as `FloatTensorType` in `initial_types`
+  of `convert_sklearn` again; skl2onnx rejected them since it stopped sharing
+  types with onnxmltools
+  [#865](https://github.com/onnx/onnxmltools/pull/865)
+* Require skl2onnx 1.21.0 or later (previously 1.19.1). Older skl2onnx
+  versions cannot be imported together with scikit-learn 1.10
+  [#864](https://github.com/onnx/onnxmltools/pull/864)
 * Derive model IR versions from ONNX's version mappings for all imported ONNX
   domains, including `ai.onnx.ml`, while preserving older-runtime compatibility
   [#839](https://github.com/onnx/onnxmltools/pull/839)
@@ -11,8 +18,7 @@
   [#835](https://github.com/onnx/onnxmltools/pull/835)
 * Require Python 3.11 or later; Python 3.9 and 3.10 are no longer supported
   [#829](https://github.com/onnx/onnxmltools/pull/829)
-* Require onnx 1.14.1 or later (previously 1.8.1) and skl2onnx 1.19.1 or later
-  (previously 1.4.9), the oldest versions tested
+* Require onnx 1.14.1 or later (previously 1.8.1), the oldest version tested
   [#833](https://github.com/onnx/onnxmltools/pull/833)
 * Escape model metadata and graph labels embedded in browser visualizations so
   supplied model content cannot execute as browser script
@@ -29,6 +35,8 @@
 * Fix LightGBM random forests (`boosting_type="rf"`), which were converted
   with wrong predictions
   [#801](https://github.com/onnx/onnxmltools/pull/801)
+* Restore signed predictions for LightGBM regressors trained with `reg_sqrt`
+  [#857](https://github.com/onnx/onnxmltools/pull/857)
 * Fix LightGBM classifier probabilities for a `sigmoid` parameter other than 1
   and for the `multiclassova` objective
   [#802](https://github.com/onnx/onnxmltools/pull/802)
