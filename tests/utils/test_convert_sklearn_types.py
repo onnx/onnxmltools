@@ -5,12 +5,16 @@ import unittest
 import numpy as np
 from numpy.testing import assert_allclose
 import onnxruntime as rt
+from onnx.defs import onnx_opset_version
 from skl2onnx.common import data_types as skl2onnx_types
 from sklearn.preprocessing import StandardScaler
 
 from onnxmltools.convert import convert_sklearn
+from onnxmltools.convert.common.onnx_ex import DEFAULT_OPSET_NUMBER
 from onnxmltools.convert.common import data_types as onnxmltools_types
 from onnxmltools.convert.main import _to_skl2onnx_type
+
+TARGET_OPSET = min(DEFAULT_OPSET_NUMBER, onnx_opset_version())
 
 
 class TestConvertSklearnInitialTypes(unittest.TestCase):
@@ -21,6 +25,7 @@ class TestConvertSklearnInitialTypes(unittest.TestCase):
         onx = convert_sklearn(
             model,
             initial_types=[("X", onnxmltools_types.FloatTensorType([None, 3]))],
+            target_opset=TARGET_OPSET,
         )
 
         sess = rt.InferenceSession(
