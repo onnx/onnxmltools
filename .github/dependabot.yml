@@ -13,6 +13,8 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "monthly"
+    # Preserve compatibility floors that already allow newer releases.
+    versioning-strategy: "increase-if-necessary"
     cooldown:
       default-days: 7
     ignore:
