@@ -21,7 +21,7 @@ dependencies = [
     "onnx>=1.14.1",
     "packaging",
     "protobuf",
-    "skl2onnx>=1.19.1",
+    "skl2onnx>=1.21.0",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
