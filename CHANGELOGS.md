@@ -20,9 +20,9 @@
   [#829](https://github.com/onnx/onnxmltools/pull/829)
 * Require onnx 1.14.1 or later (previously 1.8.1), the oldest version tested
   [#833](https://github.com/onnx/onnxmltools/pull/833)
-* Escape model metadata and graph labels embedded in browser visualizations so
-  supplied model content cannot execute as browser script
-  [#841](https://github.com/onnx/onnxmltools/pull/841)
+* Remove `onnxmltools.utils.visualize_model` and its bundled D3/dagre-d3
+  assets; use [Netron](https://netron.app) to view ONNX models
+  [#850](https://github.com/onnx/onnxmltools/pull/850)
 * Clean up temporary files and file descriptors when converting H2O models from
   bytes, including after conversion errors
   [#842](https://github.com/onnx/onnxmltools/pull/842)

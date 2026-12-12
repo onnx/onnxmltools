@@ -31,6 +31,4 @@ Converters
 Utils
 =====
 
-.. autofunction:: onnxmltools.utils.visualize_model
-
 .. autofunction:: onnxmltools.utils.dump_data_and_model
