@@ -29,6 +29,9 @@
 * Fix uninitialized error paths in the ONNX Runtime test helpers and Core ML
   converters, and reject precomputed SVM kernels that ONNX-ML does not support
   [#849](https://github.com/onnx/onnxmltools/pull/849)
+* Keep Spark LSH parameters scoped to each conversion so repeated or concurrent
+  conversions cannot reuse another model's state
+  [#847](https://github.com/onnx/onnxmltools/pull/847)
 * Fix LightGBM thresholds rounded to float32 above the float64 value,
   which sent one float32 input per threshold to the other branch
   [#806](https://github.com/onnx/onnxmltools/issues/806)
