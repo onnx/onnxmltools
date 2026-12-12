@@ -22,7 +22,7 @@ import xgboost
 from xgboost import train, DMatrix, Booster, train as train_xgb
 
 try:
-    from xgboost import XGBRegressor, XGBClassifier
+    from xgboost import XGBRegressor, XGBClassifier, XGBRanker
 except Exception:
     XGBRegressor = None
 import sklearn
@@ -93,6 +93,31 @@ class TestXGBoostModels(unittest.TestCase):
             conv_model,
             basename="SklearnXGBRegressor-Dec3",
         )
+
+    @unittest.skipIf(XGBRegressor is None, "xgboost is not available")
+    def test_xgb_ranker(self):
+        rng = np.random.RandomState(0)
+        x = rng.randn(300, 4).astype(np.float32)
+        y = (x[:, 0] > 0).astype(np.int64)
+        qid = np.repeat(np.arange(30), 10)
+        for objective in ["rank:ndcg", "rank:pairwise", "rank:map"]:
+            with self.subTest(objective=objective):
+                model = XGBRanker(objective=objective, n_estimators=10, max_depth=3)
+                model.fit(x, y, qid=qid)
+                for to_convert in [model, model.get_booster()]:
+                    onnx_model = convert_xgboost(
+                        to_convert,
+                        initial_types=[("input", FloatTensorType(shape=[None, 4]))],
+                        target_opset=TARGET_OPSET,
+                    )
+                    sess = InferenceSession(
+                        onnx_model.SerializeToString(),
+                        providers=["CPUExecutionProvider"],
+                    )
+                    got = sess.run(None, {"input": x})[0].ravel()
+                    np.testing.assert_allclose(
+                        got, model.predict(x), rtol=1e-4, atol=1e-5
+                    )
 
     @unittest.skipIf(XGBRegressor is None, "xgboost is not available")
     def test_xgb_regressor_poisson(self):

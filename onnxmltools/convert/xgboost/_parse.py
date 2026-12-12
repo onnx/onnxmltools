@@ -6,7 +6,7 @@ import pprint
 from typing import Optional
 from packaging.version import Version
 import numpy as np
-from xgboost import XGBRegressor, XGBClassifier, __version__
+from xgboost import XGBRegressor, XGBClassifier, XGBRanker, __version__
 
 try:
     from xgboost import XGBRFRegressor, XGBRFClassifier
@@ -22,6 +22,7 @@ xgboost_classifier_list = [XGBClassifier]
 xgboost_operator_name_map = {
     XGBClassifier: "XGBClassifier",
     XGBRegressor: "XGBRegressor",
+    XGBRanker: "XGBRegressor",
 }
 
 if XGBRFClassifier:
@@ -108,9 +109,9 @@ def _get_attributes(booster):
 
     if (
         num_class_raw == 0
-        and num_target == 1
+        and num_target in (None, 1)
         and objective is not None
-        and (objective.startswith("reg:") or objective == "count:poisson")
+        and (objective.startswith(("reg:", "rank:")) or objective == "count:poisson")
     ):
         # regression
         kwargs["num_target"] = 1
