@@ -108,9 +108,12 @@ def _get_attributes(booster):
 
     if (
         num_class_raw == 0
-        and num_target == 1
+        and num_target in (None, 1)
         and objective is not None
-        and (objective.startswith("reg:") or objective == "count:poisson")
+        and (
+            objective.startswith("reg:")
+            or objective in ("count:poisson", "survival:cox", "survival:aft")
+        )
     ):
         # regression
         kwargs["num_target"] = 1
