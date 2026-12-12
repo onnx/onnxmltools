@@ -76,6 +76,14 @@ class XGBConverter:
         # XGBoost 0.7 was the first version released with it.
         js_tree_list = booster.get_dump(with_stats=True, dump_format="json")
         js_trees: TreeLike = [json.loads(s) for s in js_tree_list]
+        if booster.feature_names is not None:
+            positions = {name: i for i, name in enumerate(booster.feature_names)}
+            pending = list(js_trees)
+            while pending:
+                node = pending.pop()
+                if "split" in node:
+                    node["split"] = positions[node["split"]]
+                    pending.extend(node.get("children", []))
         js_trees = XGBConverter._process_categorical_features(js_trees)
         return objective, base_score, js_trees, best_ntree_limit
 

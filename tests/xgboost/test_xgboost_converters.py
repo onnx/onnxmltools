@@ -72,6 +72,30 @@ def _fit_classification_model(model, n_classes, is_str=False, dtype=None):
 
 class TestXGBoostModels(unittest.TestCase):
     @unittest.skipIf(XGBRegressor is None, "xgboost is not available")
+    def test_named_split_uses_feature_position(self):
+        from onnxruntime import InferenceSession
+
+        X = np.array([[0, 1], [1, 0], [0, 0], [1, 1]], dtype=np.float32)
+        for names in (["f1", "f0"], ["signal", "control"]):
+            with self.subTest(names=names):
+                frame = pandas.DataFrame(X, columns=names)
+                model = XGBRegressor(
+                    n_estimators=2, max_depth=1, n_jobs=1, random_state=0
+                ).fit(frame, X[:, 0])
+                expected = model.predict(frame)
+                self.assertGreater(np.ptp(expected), 0)
+                graph = convert_xgboost(
+                    model,
+                    initial_types=[("X", FloatTensorType([None, 2]))],
+                    target_opset=TARGET_OPSET,
+                )
+                session = InferenceSession(
+                    graph.SerializeToString(), providers=["CPUExecutionProvider"]
+                )
+                actual = session.run(None, {"X": X})[0].ravel()
+                np.testing.assert_allclose(actual, expected, atol=1e-6)
+
+    @unittest.skipIf(XGBRegressor is None, "xgboost is not available")
     def test_xgb_regressor(self):
         iris = load_diabetes()
         x = iris.data
