@@ -179,6 +179,96 @@ class TestXGBoostModels(unittest.TestCase):
             )
 
     @unittest.skipIf(XGBRegressor is None, "xgboost is not available")
+    def test_xgb_regressor_survival_cox(self):
+        rng = np.random.RandomState(42)
+        x = rng.randn(160, 4).astype(np.float32)
+        times = np.exp(0.4 * x[:, 0] - 0.3 * x[:, 1]).astype(np.float32)
+        events = rng.binomial(1, 0.7, size=160)
+        y = np.where(events == 1, times, -times).astype(np.float32)
+        x_train, x_test = x[:120], x[120:]
+        y_train = y[:120]
+
+        for base_score in [None, 2.0]:
+            with self.subTest(api="sklearn", base_score=base_score):
+                model = XGBRegressor(
+                    objective="survival:cox",
+                    n_estimators=10,
+                    max_depth=3,
+                    base_score=base_score,
+                    random_state=0,
+                )
+                model.fit(x_train, y_train)
+                onnx_model = convert_xgboost(
+                    model,
+                    initial_types=[("input", FloatTensorType(shape=[None, 4]))],
+                    target_opset=TARGET_OPSET,
+                )
+                sess = InferenceSession(
+                    onnx_model.SerializeToString(), providers=["CPUExecutionProvider"]
+                )
+                got = sess.run(None, {"input": x_test})[0].ravel()
+                np.testing.assert_allclose(got, model.predict(x_test), rtol=1e-4, atol=1e-5)
+
+        with self.subTest(api="booster"):
+            dtrain = xgboost.DMatrix(x_train, label=y_train)
+            dtest = xgboost.DMatrix(x_test)
+            booster = xgboost.train(
+                {"objective": "survival:cox", "max_depth": 3, "seed": 0},
+                dtrain,
+                num_boost_round=10,
+            )
+            onnx_model = convert_xgboost(
+                booster,
+                initial_types=[("input", FloatTensorType(shape=[None, 4]))],
+                target_opset=TARGET_OPSET,
+            )
+            sess = InferenceSession(
+                onnx_model.SerializeToString(), providers=["CPUExecutionProvider"]
+            )
+            got = sess.run(None, {"input": x_test})[0].ravel()
+            np.testing.assert_allclose(got, booster.predict(dtest), rtol=1e-4, atol=1e-5)
+
+    @unittest.skipIf(xgboost is None, "xgboost is not available")
+    def test_xgb_booster_survival_aft(self):
+        rng = np.random.RandomState(42)
+        x = rng.randn(160, 4).astype(np.float32)
+        times = np.exp(0.4 * x[:, 0] - 0.3 * x[:, 1]).astype(np.float32)
+        events = rng.binomial(1, 0.7, size=160)
+        lower = times[:120]
+        upper = np.where(events[:120] == 1, times[:120], np.inf).astype(np.float32)
+        dtrain = xgboost.DMatrix(x[:120])
+        dtrain.set_float_info("label_lower_bound", lower)
+        dtrain.set_float_info("label_upper_bound", upper)
+        x_test = x[120:]
+        dtest = xgboost.DMatrix(x_test)
+
+        for dist, base_score in [
+            ("normal", None),
+            ("logistic", 2.0),
+            ("extreme", 0.5),
+        ]:
+            with self.subTest(dist=dist, base_score=base_score):
+                params = {
+                    "objective": "survival:aft",
+                    "aft_loss_distribution": dist,
+                    "max_depth": 3,
+                    "seed": 0,
+                }
+                if base_score is not None:
+                    params["base_score"] = base_score
+                booster = xgboost.train(params, dtrain, num_boost_round=10)
+                onnx_model = convert_xgboost(
+                    booster,
+                    initial_types=[("input", FloatTensorType(shape=[None, 4]))],
+                    target_opset=TARGET_OPSET,
+                )
+                sess = InferenceSession(
+                    onnx_model.SerializeToString(), providers=["CPUExecutionProvider"]
+                )
+                got = sess.run(None, {"input": x_test})[0].ravel()
+                np.testing.assert_allclose(got, booster.predict(dtest), rtol=1e-4, atol=1e-5)
+
+    @unittest.skipIf(XGBRegressor is None, "xgboost is not available")
     def test_xgb0_classifier(self):
         xgb, x_test = _fit_classification_model(XGBClassifier(), 2)
         conv_model = convert_xgboost(
