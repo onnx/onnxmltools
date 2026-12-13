@@ -47,6 +47,10 @@ include = ["onnxmltools*"]
 [tool.setuptools.package-data]
 onnxmltools = ["**/*"]
 
+[tool.check-wheel-contents]
+# Empty package markers can legitimately be byte-identical.
+ignore = ["W002"]
+
 
 [tool.mypy]
 ignore_missing_imports = true
