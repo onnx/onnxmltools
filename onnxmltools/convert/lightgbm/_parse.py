@@ -173,8 +173,10 @@ def _parse_sklearn_classifier(scope, model, inputs, zipmap=True):
                 "be integers or strings."
             )
         this_operator.classlabels_int64s = classes
-    elif numpy.issubdtype(model.classes_.dtype, numpy.signedinteger):
-        this_operator.classlabels_int64s = classes
+    elif numpy.issubdtype(classes.dtype, numpy.integer) or classes.dtype == numpy.bool_:
+        if int(classes.max()) > numpy.iinfo(numpy.int64).max:
+            raise ValueError("LightGBM class labels must fit in int64.")
+        this_operator.classlabels_int64s = classes.astype(numpy.int64, copy=False)
     else:
         classes = numpy.array([s.encode("utf-8") for s in classes])
         this_operator.classlabels_strings = classes
