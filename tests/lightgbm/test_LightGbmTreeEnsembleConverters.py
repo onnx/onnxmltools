@@ -42,6 +42,43 @@ class TestLightGbmTreeEnsembleModels(unittest.TestCase):
         )[0]
         assert "ZipMap" in [n.op_type for n in onx.graph.node]
 
+    def test_lightgbm_classifier_unsigned_and_boolean_labels(self):
+        X = numpy.arange(48, dtype=numpy.float32).reshape(-1, 1)
+        for labels in (
+            numpy.array([3, 7], dtype=numpy.uint8),
+            numpy.array([False, True]),
+        ):
+            model = LGBMClassifier(
+                n_estimators=3, min_child_samples=1, n_jobs=1, verbosity=-1
+            ).fit(X, numpy.repeat(labels, 24))
+            for zipmap in (True, False):
+                with self.subTest(dtype=labels.dtype, zipmap=zipmap):
+                    onx = convert_lightgbm(
+                        model,
+                        initial_types=[("X", FloatTensorType([None, 1]))],
+                        target_opset=TARGET_OPSET,
+                        zipmap=zipmap,
+                    )
+                    sess = onnxruntime.InferenceSession(
+                        onx.SerializeToString(), providers=["CPUExecutionProvider"]
+                    )
+                    predicted, probabilities = sess.run(None, {"X": X})
+                    numpy.testing.assert_array_equal(predicted, model.predict(X))
+                    if zipmap:
+                        probabilities = [
+                            [row[int(label)] for label in labels] for row in probabilities
+                        ]
+                    assert_almost_equal(probabilities, model.predict_proba(X), decimal=6)
+
+    def test_lightgbm_classifier_label_outside_int64(self):
+        X = numpy.arange(48, dtype=numpy.float32).reshape(-1, 1)
+        labels = numpy.array([0, 2**63], dtype=numpy.uint64)
+        model = LGBMClassifier(n_estimators=1, n_jobs=1, verbosity=-1).fit(
+            X, numpy.repeat(labels, 24)
+        )
+        with self.assertRaisesRegex(ValueError, "int64"):
+            convert_lightgbm(model, initial_types=[("X", FloatTensorType([None, 1]))])
+
     def test_lightgbm_classifier_nozipmap(self):
         X = [[0, 1], [1, 1], [2, 0], [1, 2], [1, 5], [6, 2]]
         X = numpy.array(X, dtype=numpy.float32)
