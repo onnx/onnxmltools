@@ -452,6 +452,11 @@ class XGBRegressorConverter(XGBConverter):
                 "XGBoost models trained with booster='gblinear' and several "
                 "targets are not supported."
             )
+        if objective == "survival:cox":
+            raise NotImplementedError(
+                "XGBoost models trained with booster='gblinear' and "
+                "objective='survival:cox' are not supported."
+            )
         n_features = weights.size // n_targets - 1
         weights = weights.reshape(n_features + 1, n_targets)
         coefficients = weights[:-1].T.ravel()
@@ -477,9 +482,9 @@ class XGBRegressorConverter(XGBConverter):
         zero = scope.get_unique_variable_name("zero")
         container.add_initializer(zero, TensorProto.FLOAT, [1], [0.0])
         isnan = scope.get_unique_variable_name("isnan")
-        container.add_node("IsNaN", [x], [isnan])
+        container.add_node("IsNaN", [x], [isnan], op_version=9)
         filled = scope.get_unique_variable_name("filled")
-        container.add_node("Where", [isnan, zero, x], [filled])
+        container.add_node("Where", [isnan, zero, x], [filled], op_version=9)
 
         linear = (
             scope.get_unique_variable_name("linear")
@@ -511,15 +516,14 @@ class XGBRegressorConverter(XGBConverter):
     def convert(scope, operator, container):
         xgb_node = operator.raw_operator
         inputs = operator.inputs
-        gbooster = json.loads(
-            xgb_node.get_booster().save_raw(raw_format="json")
-        )["learner"]["gradient_booster"]
+        booster = xgb_node.get_booster()
+        gbooster = json.loads(booster.save_config())["learner"]["gradient_booster"]
         if gbooster.get("name") == "gblinear":
+            weights = json.loads(booster.save_raw(raw_format="json"))["learner"][
+                "gradient_booster"
+            ]["model"]["weights"]
             XGBRegressorConverter._convert_gblinear(
-                scope,
-                operator,
-                container,
-                np.array(gbooster["model"]["weights"], dtype=np.float64),
+                scope, operator, container, np.array(weights, dtype=np.float64)
             )
             return
         (

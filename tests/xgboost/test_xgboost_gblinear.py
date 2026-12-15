@@ -96,6 +96,24 @@ class TestXGBoostGBLinear(unittest.TestCase):
             model = XGBRegressor(booster="gblinear", n_estimators=20).fit(X, y)
             self._check(model, X, Xt, tensor_type=DoubleTensorType)
 
+    @unittest.skipIf(XGBRegressor is None, "xgboost is not available")
+    def test_xgbregressor_gblinear_unsupported(self):
+        rng = np.random.RandomState(4)
+        X = rng.randn(50, 3).astype(np.float32)
+        y = np.exp(X[:, 0]) + 0.1
+        initial_types = [("X", FloatTensorType([None, 3]))]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            cox = XGBRegressor(
+                booster="gblinear", objective="survival:cox", n_estimators=5
+            ).fit(X, y)
+            model = XGBRegressor(booster="gblinear", n_estimators=5).fit(X, y)
+        with self.assertRaises(NotImplementedError):
+            convert_xgboost(cox, initial_types=initial_types, target_opset=TARGET_OPSET)
+        # IsNaN and Where need opset 9
+        with self.assertRaises(RuntimeError):
+            convert_xgboost(model, initial_types=initial_types, target_opset=8)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
