@@ -4,6 +4,7 @@
 Tests scilit-learn's tree-based methods' converters.
 """
 
+import json
 import os
 import unittest
 import numpy as np
@@ -118,6 +119,30 @@ class TestXGBoostModels(unittest.TestCase):
                     np.testing.assert_allclose(
                         got, model.predict(x), rtol=1e-4, atol=1e-5
                     )
+
+    @unittest.skipIf(XGBRegressor is None, "xgboost is not available")
+    def test_xgb_ranker_booster_without_num_target(self):
+        # older xgboost versions do not save num_target in the booster config
+        rng = np.random.RandomState(0)
+        x = rng.randn(300, 4).astype(np.float32)
+        y = (x[:, 0] > 0).astype(np.int64)
+        qid = np.repeat(np.arange(30), 10)
+        model = XGBRanker(objective="rank:pairwise", n_estimators=10, max_depth=3)
+        model.fit(x, y, qid=qid)
+        booster = model.get_booster()
+        config = json.loads(booster.save_config())
+        del config["learner"]["learner_model_param"]["num_target"]
+        booster.save_config = lambda: json.dumps(config)
+        onnx_model = convert_xgboost(
+            booster,
+            initial_types=[("input", FloatTensorType(shape=[None, 4]))],
+            target_opset=TARGET_OPSET,
+        )
+        sess = InferenceSession(
+            onnx_model.SerializeToString(), providers=["CPUExecutionProvider"]
+        )
+        got = sess.run(None, {"input": x})[0].ravel()
+        np.testing.assert_allclose(got, model.predict(x), rtol=1e-4, atol=1e-5)
 
     @unittest.skipIf(XGBRegressor is None, "xgboost is not available")
     def test_xgb_regressor_poisson(self):
