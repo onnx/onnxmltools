@@ -270,6 +270,57 @@ def convert_lightgbm(
     )
 
 
+def _to_skl2onnx_type(kind: Any) -> Any:
+    """Returns the skl2onnx equivalent of an onnxmltools data type.
+
+    skl2onnx accepts only its own ``DataType`` classes. onnxmltools defines
+    classes with the same names and constructor arguments, so an onnxmltools
+    type is rebuilt as the skl2onnx class of the same name. Other values,
+    including skl2onnx types, are returned unchanged.
+    """
+    if not isinstance(kind, DataType) or isinstance(kind, SklearnDataType):
+        return kind
+
+    from skl2onnx.common import data_types as skl2onnx_types
+
+    from .common import data_types as onnxmltools_types
+
+    # Use the nearest onnxmltools base class so that subclasses map too.
+    target = None
+    for cls in type(kind).__mro__:
+        if getattr(onnxmltools_types, cls.__name__, None) is cls:
+            target = getattr(skl2onnx_types, cls.__name__, None)
+            if target is not None:
+                break
+    if target is None or target is skl2onnx_types.DataType:
+        raise TypeError(
+            f"Cannot convert {kind!r} into a skl2onnx data type; "
+            "use the types from skl2onnx.common.data_types."
+        )
+
+    if isinstance(kind, onnxmltools_types.SequenceType):
+        return target(
+            _to_skl2onnx_type(kind.element_type),
+            shape=kind.shape,
+            doc_string=kind.doc_string,
+        )
+    if isinstance(kind, onnxmltools_types.DictionaryType):
+        return target(
+            _to_skl2onnx_type(kind.key_type),
+            _to_skl2onnx_type(kind.value_type),
+            shape=kind.shape,
+            doc_string=kind.doc_string,
+        )
+    if isinstance(kind, onnxmltools_types.TensorType):
+        return target(
+            shape=kind.shape,
+            doc_string=kind.doc_string,
+            denotation=kind.denotation,
+            channel_denotations=kind.channel_denotations,
+        )
+    return target(doc_string=kind.doc_string)
+
+
 def convert_sklearn(
     model: Any,
     name: str | None = None,
@@ -295,6 +346,11 @@ def convert_sklearn(
         )
 
     from skl2onnx.convert import convert_sklearn as convert_skl2onnx
+
+    if initial_types is not None:
+        initial_types = [
+            (input_name, _to_skl2onnx_type(kind)) for input_name, kind in initial_types
+        ]
 
     return convert_skl2onnx(
         model,
