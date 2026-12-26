@@ -7,7 +7,7 @@ Helpers to test runtimes.
 import warnings
 
 import numpy
-from .utils_backend import (
+from ._utils_backend_common import (
     load_data_and_model,
     extract_options,
     ExpectedAssertionError,
