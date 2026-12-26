@@ -4,6 +4,7 @@
 Helpers to test runtimes.
 """
 
+import importlib
 import os
 import glob
 import pickle
@@ -29,11 +30,10 @@ def is_backend_enabled(backend):
     """
     if backend == "onnxruntime":
         try:
-            pass
-
-            return True
+            importlib.import_module("onnxruntime")
         except ImportError:
             return False
+        return True
     else:
         raise NotImplementedError("Not implemented for backend '{0}'".format(backend))
 
@@ -64,7 +64,9 @@ def compare_backend(
     if backend == "onnxruntime":
         from .utils_backend_onnxruntime import compare_runtime
 
-        return compare_runtime(test, decimal, options, verbose)
+        return compare_runtime(
+            test, decimal=decimal, options=options, verbose=verbose, context=context
+        )
     raise ValueError("Does not support backend '{0}'.".format(backend))
 
 
