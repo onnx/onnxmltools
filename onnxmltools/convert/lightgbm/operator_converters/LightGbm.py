@@ -770,12 +770,30 @@ def convert_lightgbm(scope, operator, container):
 
         prob_tensor = probability_tensor_name
 
-        container.add_node(
-            "Identity",
-            label_tensor_name,
-            operator.outputs[0].full_name,
-            name=scope.get_unique_operator_name("Identity"),
-        )
+        if (
+            n_classes == 1
+            and len(class_labels) == 2
+            and all(w >= 0 for w in attrs["class_weights"])
+        ):
+            # For nonnegative binary weights ONNX Runtime can threshold the
+            # raw score at 0.5. Use the logistic probabilities for the label.
+            index = scope.get_unique_variable_name("class_index")
+            labels = scope.get_unique_variable_name("class_labels")
+            label_type = (
+                TensorProto.STRING
+                if "classlabels_strings" in attrs
+                else TensorProto.INT64
+            )
+            container.add_initializer(labels, label_type, [2], class_labels)
+            container.add_node("ArgMax", prob_tensor, index, axis=1, keepdims=0)
+            container.add_node("Gather", [labels, index], operator.outputs[0].full_name)
+        else:
+            container.add_node(
+                "Identity",
+                label_tensor_name,
+                operator.outputs[0].full_name,
+                name=scope.get_unique_operator_name("Identity"),
+            )
 
         # Convert probability tensor to probability map
         # (keys are labels while values are the associated probabilities)
