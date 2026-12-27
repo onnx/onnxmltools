@@ -64,6 +64,9 @@
   [#776](https://github.com/onnx/onnxmltools/pull/776)
 * Declare `packaging` as a dependency
   [#800](https://github.com/onnx/onnxmltools/pull/800)
+* Support `XGBRanker` and raw `Booster` models trained with a `rank:`
+  objective, which were rejected or converted with all-zero predictions
+  [#623](https://github.com/onnx/onnxmltools/issues/623)
 
 ## 1.16.0
 
