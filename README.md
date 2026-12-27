@@ -171,3 +171,7 @@ and expected versus actual outputs. Report issues on
 ## License
 
 ONNXMLTools is distributed under the [Apache License 2.0](LICENSE).
+
+An informational [REUSE audit](docs/reuse.md) tracks file-level copyright and
+license metadata. The repository is not yet REUSE-compliant; see the audit guide
+for local checks and the remaining provenance review.
