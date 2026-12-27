@@ -53,6 +53,35 @@ TARGET_OPSET = min(DEFAULT_OPSET_NUMBER, onnx_opset_version())
 
 
 class ObjectiveTest(unittest.TestCase):
+    def test_binary_labels_with_nonnegative_leaf_scores(self):
+        X = np.arange(20, dtype=np.float32).reshape(-1, 1)
+        for positive, negative in ((7, 3), ("yes", "no")):
+            with self.subTest(positive=positive):
+                y = np.where(X[:, 0] < 12, positive, negative)
+                model = LGBMClassifier(
+                    n_estimators=1,
+                    num_leaves=2,
+                    min_child_samples=1,
+                    n_jobs=1,
+                    verbosity=-1,
+                ).fit(X, y)
+                # Both margins are positive, but one is below 0.5.
+                scores = model.predict(X, raw_score=True)
+                self.assertGreater(scores.min(), 0)
+                self.assertLess(scores.min(), 0.5)
+                graph = convert_lightgbm(
+                    model,
+                    initial_types=[("X", FloatTensorType([None, 1]))],
+                    target_opset=TARGET_OPSET,
+                    zipmap=False,
+                )
+                session = InferenceSession(
+                    graph.SerializeToString(), providers=["CPUExecutionProvider"]
+                )
+                labels, probabilities = session.run(None, {"X": X})
+                np.testing.assert_allclose(probabilities, model.predict_proba(X), atol=1e-6)
+                np.testing.assert_array_equal(labels, model.predict(X))
+
     def test_signed_square_regression(self):
         X = np.arange(-16, 16, dtype=np.float32).reshape(-1, 1)
         y = X[:, 0] * np.abs(X[:, 0])
