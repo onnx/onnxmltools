@@ -78,8 +78,8 @@ class TestSparkmlPipeline(SparkMlTestCase):
             ],
             target_opset=TARGET_OPSET,
         )
-        self.assertTrue(model_onnx is not None)
-        self.assertTrue(model_onnx.graph.node is not None)
+        self.assertIsNotNone(model_onnx)
+        self.assertIsNotNone(model_onnx.graph.node)
         # run the model
         predicted = model.transform(test_data)
         data_np = {
@@ -154,8 +154,8 @@ class TestSparkmlPipeline(SparkMlTestCase):
             ],
             target_opset=TARGET_OPSET,
         )
-        self.assertTrue(model_onnx is not None)
-        self.assertTrue(model_onnx.graph.node is not None)
+        self.assertIsNotNone(model_onnx)
+        self.assertIsNotNone(model_onnx.graph.node)
         # run the model
         predicted = model.transform(test_data)
         data_np = {
@@ -220,8 +220,8 @@ class TestSparkmlPipeline(SparkMlTestCase):
             ],
             target_opset=TARGET_OPSET,
         )
-        self.assertTrue(model_onnx is not None)
-        self.assertTrue(model_onnx.graph.node is not None)
+        self.assertIsNotNone(model_onnx)
+        self.assertIsNotNone(model_onnx.graph.node)
         # run the model
         predicted = model.transform(test_data)
         data_np = {

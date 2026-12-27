@@ -33,7 +33,7 @@ class TestSparkmlStopWordsRemover(SparkMlTestCase):
             [("text", StringTensorType([None]))],
             target_opset=TARGET_OPSET,
         )
-        self.assertTrue(model_onnx is not None)
+        self.assertIsNotNone(model_onnx)
 
         # run the model
         predicted = model.transform(data)
