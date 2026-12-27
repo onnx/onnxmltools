@@ -2,6 +2,10 @@
 
 ## 1.17.0
 
+* Fix the probabilities of XGBClassifier with objective multi:softmax:
+  the converted model returned the raw margins instead of the softmax
+  that `predict_proba` returns since xgboost 1.7
+  [#826](https://github.com/onnx/onnxmltools/pull/826)
 * Accept onnxmltools data types such as `FloatTensorType` in `initial_types`
   of `convert_sklearn` again; skl2onnx rejected them since it stopped sharing
   types with onnxmltools
