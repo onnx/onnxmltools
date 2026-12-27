@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: ONNX Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+name: REUSE audit (informational)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  reuse:
+    name: reuse lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install REUSE
+        run: python -m pip install -r requirements-lint.txt
+      - name: Check audit file metadata
+        run: >-
+          python -m reuse lint-file .github/workflows/reuse.yml
+          REUSE.toml requirements-lint.txt docs/reuse.md
+      - name: Audit repository licensing metadata
+        run: |
+          if ! python -m reuse lint; then
+            echo '::warning::REUSE audit found unresolved metadata or another error; see the log.'
+            echo 'REUSE audit did not pass. See the log and docs/reuse.md for follow-up.' >> "$GITHUB_STEP_SUMMARY"
+          fi

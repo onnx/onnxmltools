@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: ONNX Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+version = 1
+SPDX-PackageName = "onnxmltools"
+SPDX-PackageSupplier = "ONNX Project Contributors"
+SPDX-PackageDownloadLocation = "https://github.com/onnx/onnxmltools"
+
+# Existing files need a provenance review before adding file-level annotations.
+# New audit files carry their own SPDX headers; there is no blanket license rule.

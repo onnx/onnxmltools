@@ -1,0 +1,4 @@
+# SPDX-FileCopyrightText: ONNX Project Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+reuse[charset-normalizer]==6.3.0
