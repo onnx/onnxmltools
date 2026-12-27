@@ -33,8 +33,8 @@ class TestSparkmlStringIndexer(SparkMlTestCase):
             [("cat1", StringTensorType([None, 1]))],
             target_opset=TARGET_OPSET,
         )
-        self.assertTrue(model_onnx is not None)
-        self.assertTrue(model_onnx.graph.node is not None)
+        self.assertIsNotNone(model_onnx)
+        self.assertIsNotNone(model_onnx.graph.node)
         # run the model
         predicted = model.transform(data)
         expected = predicted.select("cat1_index").toPandas().values
@@ -92,8 +92,8 @@ class TestSparkmlStringIndexer(SparkMlTestCase):
             ],
             target_opset=TARGET_OPSET,
         )
-        self.assertTrue(model_onnx is not None)
-        self.assertTrue(model_onnx.graph.node is not None)
+        self.assertIsNotNone(model_onnx)
+        self.assertIsNotNone(model_onnx.graph.node)
         # run the model
         predicted = model.transform(data)
 
