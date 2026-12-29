@@ -154,6 +154,95 @@ class TestXGBoostIssues(unittest.TestCase):
                     got.ravel(), model.predict(X), rtol=1e-5, atol=1e-6
                 )
 
+    @unittest.skipIf(XGBRegressor is None, "xgboost is not available")
+    def test_issue_697_spark_xgb_missing_param(self):
+        import numpy as np
+
+        from onnxmltools import convert_xgboost
+        from onnxmltools.convert.common.data_types import FloatTensorType
+        from onnxmltools.convert.xgboost.operator_converters.XGBoost import (
+            XGBConverter,
+        )
+
+        X = np.array([[0.0, 1.0], [1.0, 2.0], [2.0, 3.0]], dtype=np.float32)
+        y = np.array([0.0, 1.0, 0.0], dtype=np.float32)
+        base_model = XGBRegressor(n_estimators=2, max_depth=2).fit(X, y)
+
+        class _FakeParam:
+            def __repr__(self):
+                return "Param(parent='SparkXGB', name='missing', doc='missing value')"
+
+        class _FakeSparkXGBModel:
+            def __init__(self, missing_val, defined=True):
+                self.objective = "reg:squarederror"
+                self.missing = _FakeParam()
+                self._missing_val = missing_val
+                self._defined = defined
+
+            def get_booster(self):
+                return base_model.get_booster()
+
+            def isDefined(self, param):
+                return self._defined if param == "missing" else False
+
+            def getOrDefault(self, param):
+                if param == "missing":
+                    if not self._defined:
+                        raise KeyError("Failed to find a default value for missing")
+                    return self._missing_val
+                raise KeyError(param)
+
+        class _FakeSparkXGBWithoutIsDefined:
+            def __init__(self, missing_val):
+                self.objective = "reg:squarederror"
+                self.missing = _FakeParam()
+                self._missing_val = missing_val
+
+            def get_booster(self):
+                return base_model.get_booster()
+
+            def getOrDefault(self, param):
+                if param == "missing":
+                    return self._missing_val
+                raise KeyError(param)
+
+        # SparkXGB with missing=np.nan, missing=None, or undefined missing param
+        XGBConverter.validate(_FakeSparkXGBModel(np.nan))
+        XGBConverter.validate(_FakeSparkXGBModel(None))
+        XGBConverter.validate(_FakeSparkXGBModel(0.0, defined=False))
+        XGBConverter.validate(_FakeSparkXGBWithoutIsDefined(np.nan))
+
+        # SparkXGB with non-NaN missing value must raise RuntimeError with actual value
+        with self.assertRaisesRegex(RuntimeError, r"not nan but 0\.0\."):
+            XGBConverter.validate(_FakeSparkXGBModel(0.0))
+        with self.assertRaisesRegex(RuntimeError, r"not nan but 0\.0\."):
+            XGBConverter.validate(_FakeSparkXGBWithoutIsDefined(0.0))
+
+        class _FakeModelWithoutMissing:
+            def __init__(self):
+                self.objective = "reg:squarederror"
+
+            def get_booster(self):
+                return base_model.get_booster()
+
+        # Standard XGBoost model with missing=np.nan and model without missing attr
+        XGBConverter.validate(base_model)
+        XGBConverter.validate(_FakeModelWithoutMissing())
+
+        # Standard XGBoost model with missing=None validates and converts cleanly
+        model_none = XGBRegressor(n_estimators=2, max_depth=2, missing=None).fit(X, y)
+        XGBConverter.validate(model_none)
+        onnx_model = convert_xgboost(
+            model_none, initial_types=[("X", FloatTensorType([None, 2]))]
+        )
+        self.assertIsNotNone(onnx_model)
+        self.assertGreater(len(onnx_model.graph.node), 0)
+
+        # Standard XGBoost model with non-NaN missing value still raises RuntimeError
+        model_zero = XGBRegressor(n_estimators=2, max_depth=2, missing=0.0).fit(X, y)
+        with self.assertRaisesRegex(RuntimeError, r"not nan but 0\.0\."):
+            XGBConverter.validate(model_zero)
+
 
 if __name__ == "__main__":
     unittest.main()
