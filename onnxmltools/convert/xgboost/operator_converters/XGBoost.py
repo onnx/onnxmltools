@@ -39,11 +39,21 @@ class XGBConverter:
                 raise AttributeError("ojective")
         except AttributeError as e:
             raise RuntimeError("Missing attribute in XGBoost model " + str(e))
-        if hasattr(xgb_node, "missing") and not np.isnan(xgb_node.missing):
-            raise RuntimeError(
-                "Cannot convert a XGBoost model where missing values are not "
-                "nan but {}.".format(xgb_node.missing)
-            )
+        if hasattr(xgb_node, "missing"):
+            if callable(getattr(xgb_node, "getOrDefault", None)):
+                missing = (
+                    xgb_node.getOrDefault("missing")
+                    if not callable(getattr(xgb_node, "isDefined", None))
+                    or xgb_node.isDefined("missing")
+                    else None
+                )
+            else:
+                missing = xgb_node.missing
+            if missing is not None and not np.isnan(missing):
+                raise RuntimeError(
+                    "Cannot convert a XGBoost model where missing values are not "
+                    f"nan but {missing}."
+                )
 
     @staticmethod
     def common_members(xgb_node, inputs):
