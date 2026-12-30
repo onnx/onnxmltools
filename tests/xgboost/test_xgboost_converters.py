@@ -845,6 +845,30 @@ class TestXGBoostModels(unittest.TestCase):
         )
 
     @unittest.skipIf(XGBRegressor is None, "xgboost is not available")
+    def test_xgb_regressor_hinge(self):
+        rng = np.random.RandomState(0)
+        x = rng.randn(100, 4).astype(np.float32)
+        y = (x[:, 0] + x[:, 1] > 0).astype(np.int64)
+        for base_score in (None, 2.0):
+            with self.subTest(base_score=base_score):
+                model = XGBRegressor(
+                    n_estimators=3,
+                    max_depth=2,
+                    objective="binary:hinge",
+                    base_score=base_score,
+                ).fit(x, y)
+                conv_model = convert_xgboost(
+                    model,
+                    initial_types=[("input", FloatTensorType(shape=[None, 4]))],
+                    target_opset=TARGET_OPSET,
+                )
+                sess = InferenceSession(
+                    conv_model.SerializeToString(), providers=["CPUExecutionProvider"]
+                )
+                got = sess.run(None, {"input": x})[0]
+                assert_almost_equal(got.ravel(), model.predict(x))
+
+    @unittest.skipIf(XGBRegressor is None, "xgboost is not available")
     def test_doc_example(self):
         iris = load_iris()
         X, y = iris.data, iris.target

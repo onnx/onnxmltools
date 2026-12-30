@@ -507,6 +507,9 @@ class XGBRegressorConverter(XGBConverter):
         if objective in objectives_with_loglink:
             names = [scope.get_unique_variable_name("tree")]
             attr_pairs.pop("base_values", None)
+        elif objective == "binary:hinge":
+            attr_pairs["base_values"] = bs_list
+            names = [scope.get_unique_variable_name("margin")]
         else:
             attr_pairs["base_values"] = bs_list
             names = operator.output_full_names
@@ -528,6 +531,22 @@ class XGBRegressorConverter(XGBConverter):
             new_name = scope.get_unique_variable_name("exp")
             container.add_node("Exp", names, [new_name])
             container.add_node("Mul", [new_name, cst], operator.output_full_names)
+        elif objective == "binary:hinge":
+            # XGBoost predicts 1 when the margin is positive and 0 otherwise.
+            if container.target_opset < 9:
+                raise RuntimeError(
+                    f"hinge function cannot be implemented because "
+                    f"opset={container.target_opset}<9."
+                )
+            zero = scope.get_unique_variable_name("zero")
+            one = scope.get_unique_variable_name("one")
+            container.add_initializer(zero, TensorProto.FLOAT, [1], [0.0])
+            container.add_initializer(one, TensorProto.FLOAT, [1], [1.0])
+            greater = scope.get_unique_variable_name("greater")
+            container.add_node("Greater", [names[0], zero], [greater])
+            container.add_node(
+                "Where", [greater, one, zero], operator.output_full_names
+            )
 
 
 class XGBClassifierConverter(XGBConverter):
