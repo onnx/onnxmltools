@@ -2,6 +2,9 @@
 
 ## 1.17.0
 
+* Return the 0/1 predictions of an XGBRegressor trained with
+  `objective="binary:hinge"` instead of the raw margin
+  [#875](https://github.com/onnx/onnxmltools/pull/875).
 * Accept onnxmltools data types such as `FloatTensorType` in `initial_types`
   of `convert_sklearn` again; skl2onnx rejected them since it stopped sharing
   types with onnxmltools
