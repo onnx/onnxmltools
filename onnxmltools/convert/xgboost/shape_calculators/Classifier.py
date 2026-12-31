@@ -19,6 +19,11 @@ def calculate_xgboost_classifier_output_shapes(operator):
 
     xgb_node = operator.raw_operator
     params = get_xgb_params(xgb_node)
+    if params["n_targets"] > 1:
+        # multi-label: one column per label in both outputs
+        operator.outputs[0].type = Int64TensorType([N, params["n_targets"]])
+        operator.outputs[1].type = FloatTensorType([N, params["n_targets"]])
+        return
     booster = xgb_node.get_booster()
     booster.attributes()
     js_trees = booster.get_dump(with_stats=True, dump_format="json")

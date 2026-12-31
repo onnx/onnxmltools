@@ -1244,6 +1244,54 @@ class TestXGBoostModels(unittest.TestCase):
         got = sess.run(None, {input_name: x_onnx})[0].ravel().astype(np.float32)
         assert_almost_equal(expected, got, decimal=4)
 
+    @unittest.skipIf(XGBRegressor is None, "xgboost is not available")
+    @unittest.skipIf(
+        XGBRegressor is not None and pv.Version(xgboost.__version__) < pv.Version("1.6"),
+        "multi-label classification needs xgboost>=1.6",
+    )
+    def test_xgb_classifier_multilabel(self):
+        rng = np.random.RandomState(0)
+        x = rng.randn(300, 4).astype(np.float32)
+        y = np.column_stack(
+            [x[:, 0] > 0, x[:, 1] > 0.7, x[:, 0] + x[:, 2] < -0.5]
+        ).astype(np.int64)
+        x_train, y_train, x_test, y_test = x[:200], y[:200], x[200:], y[200:]
+        early_stopping = XGBClassifier(
+            n_estimators=50, learning_rate=0.9, early_stopping_rounds=2
+        )
+        early_stopping.fit(x_train, y_train, eval_set=[(x_test, y_test)], verbose=False)
+        self.assertLess(
+            early_stopping.best_iteration + 1,
+            early_stopping.get_booster().num_boosted_rounds(),
+        )
+        models = {
+            "two labels": XGBClassifier(n_estimators=5).fit(x_train, y_train[:, :2]),
+            "three labels": XGBClassifier(n_estimators=5).fit(x_train, y_train),
+            "base_score": XGBClassifier(n_estimators=5, base_score=0.3).fit(
+                x_train, y_train
+            ),
+            "num_parallel_tree": XGBClassifier(
+                n_estimators=5, num_parallel_tree=2, subsample=0.7, random_state=0
+            ).fit(x_train, y_train),
+            "dart": XGBClassifier(n_estimators=5, booster="dart", rate_drop=0.5).fit(
+                x_train, y_train
+            ),
+            "early stopping": early_stopping,
+        }
+        for name, model in models.items():
+            with self.subTest(model=name):
+                onnx_model = convert_xgboost(
+                    model,
+                    initial_types=[("input", FloatTensorType([None, 4]))],
+                    target_opset=TARGET_OPSET,
+                )
+                sess = InferenceSession(
+                    onnx_model.SerializeToString(), providers=["CPUExecutionProvider"]
+                )
+                label, proba = sess.run(None, {"input": x_test})
+                assert_almost_equal(model.predict_proba(x_test), proba, decimal=5)
+                np.testing.assert_array_equal(model.predict(x_test), label)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
