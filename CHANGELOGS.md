@@ -9,6 +9,8 @@
 * Require skl2onnx 1.21.0 or later (previously 1.19.1). Older skl2onnx
   versions cannot be imported together with scikit-learn 1.10
   [#864](https://github.com/onnx/onnxmltools/pull/864)
+* Convert XGBRegressor models trained with `booster='gblinear'`, which raised
+  `KeyError: 'nodeid'` [#633](https://github.com/onnx/onnxmltools/issues/633)
 * Derive model IR versions from ONNX's version mappings for all imported ONNX
   domains, including `ai.onnx.ml`, while preserving older-runtime compatibility
   [#839](https://github.com/onnx/onnxmltools/pull/839)
