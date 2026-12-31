@@ -544,6 +544,83 @@ class XGBClassifierConverter(XGBConverter):
         return attrs
 
     @staticmethod
+    def _convert_multilabel(
+        scope,
+        operator,
+        container,
+        objective,
+        base_score,
+        js_trees,
+        best_ntree_limit,
+        n_targets,
+    ):
+        """
+        Multi-label classification: every label has its own trees and its own
+        sigmoid, and the labels are returned as a binary indicator matrix.
+        """
+        if objective != "binary:logistic":
+            raise RuntimeError(
+                "Unexpected objective for a multi-label model: {0}".format(objective)
+            )
+        xgb_node = operator.raw_operator
+        # best_ntree_limit counts the trees of one label
+        if best_ntree_limit:
+            js_trees = js_trees[: best_ntree_limit * n_targets]
+
+        attr_pairs = XGBConverter._get_default_tree_attribute_pairs(False)
+        XGBConverter.fill_tree_attributes(
+            js_trees,
+            attr_pairs,
+            XGBConverter.get_tree_weights(xgb_node, len(js_trees)),
+            False,
+        )
+        # tree_info holds the label every tree belongs to
+        raw = json.loads(xgb_node.get_booster().save_raw(raw_format="json"))
+        gbooster = raw["learner"]["gradient_booster"]
+        # the 'dart' booster (xgboost < 3.4) nests the gbtree model
+        gbooster = gbooster.get("gbtree", gbooster)
+        tree_info = gbooster["model"]["tree_info"]
+        attr_pairs["target_ids"] = [tree_info[i] for i in attr_pairs["target_treeids"]]
+        attr_pairs["n_targets"] = n_targets
+        attr_pairs["post_transform"] = "NONE"
+        if len(base_score) == 1:
+            base_score = base_score * n_targets
+        attr_pairs["base_values"] = [_compute_base_score_logit(b)[0] for b in base_score]
+
+        raw_name = scope.get_unique_variable_name("multilabel_raw")
+        container.add_node(
+            "TreeEnsembleRegressor",
+            operator.input_full_names,
+            [raw_name],
+            op_domain="ai.onnx.ml",
+            name=scope.get_unique_operator_name("TreeEnsembleRegressor"),
+            **attr_pairs,
+        )
+        label_name, proba_name = operator.output_full_names
+        container.add_node(
+            "Sigmoid",
+            [raw_name],
+            [proba_name],
+            name=scope.get_unique_operator_name("Sigmoid"),
+        )
+        half_name = scope.get_unique_variable_name("half")
+        container.add_initializer(half_name, TensorProto.FLOAT, [1], [0.5])
+        greater_name = scope.get_unique_variable_name("multilabel_greater")
+        container.add_node(
+            "Greater",
+            [proba_name, half_name],
+            [greater_name],
+            name=scope.get_unique_operator_name("Greater"),
+        )
+        container.add_node(
+            "Cast",
+            [greater_name],
+            [label_name],
+            to=TensorProto.INT64,
+            name=scope.get_unique_operator_name("Cast"),
+        )
+
+    @staticmethod
     def convert(scope, operator, container):
         xgb_node = operator.raw_operator
         inputs = operator.inputs
@@ -558,6 +635,18 @@ class XGBClassifierConverter(XGBConverter):
         # base_score is always a list at this point (normalised in common_members)
 
         params = XGBConverter.get_xgb_params(xgb_node)
+        if params["n_targets"] > 1:
+            XGBClassifierConverter._convert_multilabel(
+                scope,
+                operator,
+                container,
+                objective,
+                base_score,
+                js_trees,
+                best_ntree_limit,
+                params["n_targets"],
+            )
+            return
         n_estimators = get_n_estimators_classifier(xgb_node, params, js_trees)
         num_class = params.get("num_class", None)
 
